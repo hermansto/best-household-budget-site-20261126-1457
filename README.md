@@ -18,7 +18,7 @@ Laporan — semuanya bekerja penuh dari berkas statis, tanpa jaringan sama sekal
 
 ## Yang bisa dilakukan
 
-- **Ringkasan:** pemasukan vs pengeluaran, donat per kategori, anggaran paling ketat, tagihan menunggu, ringkasan tabungan.
+- **Ringkasan:** pemasukan vs pengeluaran, tabel anggaran vs realisasi per kategori (rencana bisa diubah, sisa dan penanda lewat batas), tagihan menunggu dengan tombol Tandai lunas, transaksi terbaru yang bisa dicari, donat per kategori, anggaran paling ketat.
 - **Transaksi:** tambah, ubah, hapus; saring per kategori; cari teks. Semua total berubah live.
 - **Anggaran:** batas 8 kategori bisa diubah, bilah kemajuan menyesuaikan.
 - **Tabungan:** tambah dana ke target, buat target baru.
@@ -48,7 +48,7 @@ Direktori output tidak pernah dihapus — hanya isinya yang ditulis ulang.
 ## Struktur
 
 - `app/index.html` — kerangka halaman dan navigasi
-- `app/style.css` — seluruh tampilan (hijau daun, krem, kuning kunyit)
+- `app/style.css` — seluruh tampilan (hijau daun, latar lembut, kuning kunyit)
 - `app/data.js` — data awal keluarga (transaksi, anggaran, tabungan, tagihan)
 - `app/format.js` — format Rupiah dan tanggal
 - `app/store.js` — state dan semua perhitungan live
