@@ -24,9 +24,9 @@ export function donutChart(rows, size) {
     })
     .join("");
   const hole =
-    '<circle cx="' + cx + '" cy="' + cy + '" r="52" fill="#fffdf6"/>' +
-    '<text x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#1d2b23">Total</text>' +
-    '<text x="' + cx + '" y="' + (cy + 16) + '" text-anchor="middle" font-size="12" fill="#5b6b60">' +
+    '<circle cx="' + cx + '" cy="' + cy + '" r="52" fill="#ffffff"/>' +
+    '<text x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#1d2b23" font-family="system-ui, sans-serif">Total</text>' +
+    '<text x="' + cx + '" y="' + (cy + 16) + '" text-anchor="middle" font-size="12" fill="#5b6b60" font-family="system-ui, sans-serif">' +
     formatShort(total) + "</text>";
   return (
     '<svg class="donut" viewBox="0 0 180 180" width="' + size + '" height="' + size +

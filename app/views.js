@@ -17,6 +17,17 @@ function catLabel(id) {
   return c ? c.label : id;
 }
 
+// Nilai input anggaran tampil berformat ribuan ("3.000.000"); saat disimpan
+// hanya digitnya yang dipakai, jadi "3.000.000" dan "3000000" sama hasilnya.
+function formatBudgetValue(n) {
+  return formatRupiah(n).replace(/^Rp /, "");
+}
+
+function parseBudgetValue(v) {
+  const n = Number(String(v).replace(/[^0-9]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
 function catColor(id) {
   const c = CATEGORIES.find((x) => x.id === id);
   return c ? c.color : "#6b7280";
@@ -33,18 +44,42 @@ function barRow(label, spent, limit, color) {
   );
 }
 
+let dashQuery = "";
+
 export function viewDashboard() {
   const s = getState();
   const spent = spendByCategory();
   const tight = tightestBudgets().slice(0, 3);
   const unpaid = unpaidBills();
-  const sav = savingsTotals();
   const donutRows = CATEGORIES.map((c) => ({ label: c.label, color: c.color, value: spent[c.id] || 0 }));
-  const legend = CATEGORIES.map(
-    (c) =>
-      '<li><span class="dot" style="background:' + c.color + '"></span>' + escapeHtml(c.label) +
-      '<span class="legend-val">' + formatRupiah(spent[c.id] || 0) + " · " + pct(spent[c.id] || 0, totalExpense()) + "%</span></li>"
-  ).join("");
+  const vsRows = CATEGORIES.map((c) => {
+    const plan = s.budgets[c.id] || 0;
+    const real = spent[c.id] || 0;
+    const left = plan - real;
+    const p = pct(real, plan);
+    const over = real >= plan;
+    return (
+      "<tr><td><span class=\"dot\" style=\"background:" + c.color + "\"></span>" + escapeHtml(c.label) + "</td>" +
+      '<td class="num"><input class="vs-input" type="text" inputmode="numeric" value="' + formatBudgetValue(plan) + '" data-budget="' + c.id + '" aria-label="Rencana ' + escapeHtml(c.label) + '"></td>' +
+      '<td class="num">' + formatRupiah(real) + '</td><td class="num">' + formatRupiah(left) + "</td>" +
+      '<td class="num"><strong>' + p + "%</strong> " + (over ? '<span class="over-tag">Lewat batas</span>' : "") + "</td></tr>"
+    );
+  }).join("");
+  const q = dashQuery.trim().toLowerCase();
+  const recent = s.expenses
+    .slice()
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .filter((t) => !q || t.name.toLowerCase().includes(q) || catLabel(t.category).toLowerCase().includes(q))
+    .slice(0, 4);
+  const txRows = recent.length
+    ? recent
+        .map(
+          (t) =>
+            '<li><span class="tx-date">' + formatDate(t.date) + '</span><span class="tx-name">' + escapeHtml(t.name) +
+            ' · ' + escapeHtml(catLabel(t.category)) + '</span><span class="tx-amt">' + formatRupiah(t.amount) + "</span></li>"
+        )
+        .join("")
+    : '<li>Tidak ada transaksi yang cocok.</li>';
   const tightRows = tight
     .map(
       (t) =>
@@ -55,27 +90,51 @@ export function viewDashboard() {
   const billRows = unpaid
     .map(
       (b) =>
-        '<li class="bill-line"><span>' + escapeHtml(b.name) + " · jatuh tempo " + formatDue(b.due) +
-        "</span><strong>" + formatRupiah(b.amount) + "</strong></li>"
+        '<li class="bill-line"><span><strong>' + escapeHtml(b.name) + "</strong> · " + formatDue(b.due) +
+        '</span><span><strong>' + formatRupiah(b.amount) + '</strong> <button class="btn small" type="button" data-pay="' + b.id + '">Tandai lunas</button></span></li>'
     )
     .join("");
   return (
-    '<section class="page-head"><h1>Ringkasan November 2026</h1>' +
-    "<p>" + escapeHtml(s.family) + " · " + escapeHtml(s.city) + " · data sampai " + escapeHtml(s.todayLabel) + "</p></section>" +
+    '<section class="dash-head"><div class="page-head"><h1>Ringkasan November 2026</h1>' +
+    "<p>" + escapeHtml(s.family) + " · " + escapeHtml(s.city) + " · data sampai " + escapeHtml(s.todayLabel) + "</p></div>" +
+    '<div class="dash-toolbar"><a class="btn" href="#/transaksi">Tambah transaksi</a>' +
+    '<label class="dash-search"><input id="tx-search" type="search" value="' + escapeHtml(dashQuery) + '" placeholder="Cari transaksi…"></label></div></section>' +
     '<div class="stat-grid">' +
     '<div class="stat in"><span class="stat-label">Pemasukan bulan ini</span><strong>' + formatRupiah(totalIncome()) + '</strong><span class="stat-sub">3 sumber: gaji Budi, gaji Sari, jualan online</span></div>' +
     '<div class="stat out"><span class="stat-label">Pengeluaran bulan ini</span><strong>' + formatRupiah(totalExpense()) + '</strong><span class="stat-sub">' + s.expenses.length + " transaksi tercatat</span></div>" +
     '<div class="stat left"><span class="stat-label">Sisa uang bulan ini</span><strong>' + formatRupiah(remaining()) + '</strong><span class="stat-sub">' + pct(remaining(), totalIncome()) + "% dari pemasukan belum terpakai</span></div>" +
     "</div>" +
-    '<div class="two-col"><div class="card"><h2>Pengeluaran per kategori</h2><div class="donut-wrap">' + donutChart(donutRows, 180) +
-    '<ul class="legend">' + legend + "</ul></div></div>" +
-    '<div class="card"><h2>Anggaran paling ketat</h2><ul class="tight-list">' + tightRows + "</ul>" +
-    '<p class="hint">Cicilan motor sudah 100% terpakai — tidak ada ruang lagi bulan ini. <a href="#/anggaran">Lihat semua anggaran</a></p></div></div>' +
-    '<div class="two-col"><div class="card"><h2>Tagihan menunggu · ' + unpaid.length + ' tagihan</h2><ul class="bill-list">' + billRows + "</ul>" +
+    '<div class="dash-grid"><div class="card"><h2>Anggaran vs realisasi</h2>' +
+    '<p class="hint">Total rencana <strong>' + formatRupiah(totalBudget()) + "</strong> · terpakai <strong>" + formatRupiah(totalExpense()) + "</strong> · sisa anggaran <strong>" + formatRupiah(totalBudget() - totalExpense()) + "</strong></p>" +
+    '<table class="vs-table"><thead><tr><th>Kategori</th><th class="num">Rencana</th><th class="num">Realisasi</th><th class="num">Sisa</th><th class="num">Pakai</th></tr></thead><tbody>' + vsRows + "</tbody></table></div>" +
+    '<div><div class="card bill-compact"><h2>Tagihan menunggu · ' + unpaid.length + ' tagihan</h2><ul class="bill-list">' + billRows + "</ul>" +
     '<p class="bill-total">Total belum dibayar: <strong>' + formatRupiah(unpaidTotal()) + '</strong> · <a href="#/tagihan">Buka daftar tagihan</a></p></div>' +
-    '<div class="card"><h2>Ringkasan tabungan</h2><p class="big-line">Terkumpul <strong>' + formatRupiah(sav.saved) + "</strong> dari target " + formatRupiah(sav.target) + " (" + pct(sav.saved, sav.target) + "%)</p>" +
-    '<div class="meter big"><div class="meter-fill" style="width:' + pct(sav.saved, sav.target) + '%"></div></div>' +
-    "<p>Dana darurat memimpin: " + formatRupiah(12400000) + " dari " + formatRupiah(20000000) + ". <a href=\"#/tabungan\">Kelola tabungan</a></p></div></div>"
+    '<div class="card"><h2>Anggaran paling ketat</h2><ul class="tight-list">' + tightRows + "</ul>" +
+    '<p class="hint">Cicilan sudah 100% terpakai. <a href="#/anggaran">Lihat semua anggaran</a></p></div></div></div>' +
+    '<div class="dash-grid"><div class="card"><h2>Transaksi terbaru <a class="card-link" href="#/transaksi">Lihat semua 30 transaksi</a></h2><ul class="tx-mini">' + txRows + "</ul></div>" +
+    '<div class="card"><h2>Pengeluaran per kategori</h2><div class="donut-mini">' + donutChart(donutRows, 110) +
+    '<p class="donut-note">Delapan kategori, total <strong>' + formatRupiah(totalExpense()) + '</strong>.<br>Rincian tiap kategori ada di tabel Anggaran vs realisasi.</p></div></div></div>'
+  );
+}
+
+export function bindDashboard(root) {
+  const search = root.querySelector("#tx-search");
+  if (search) {
+    search.addEventListener("input", () => {
+      dashQuery = search.value;
+      renderCurrent();
+      const again = document.querySelector("#tx-search");
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    });
+  }
+  root.querySelectorAll("[data-budget]").forEach((input) =>
+    input.addEventListener("change", () => {
+      setBudget(input.getAttribute("data-budget"), parseBudgetValue(input.value));
+      renderCurrent();
+    })
+  );
+  root.querySelectorAll("[data-pay]").forEach((b) =>
+    b.addEventListener("click", () => { markBillPaid(b.getAttribute("data-pay")); renderCurrent(); })
   );
 }
 
@@ -165,7 +224,7 @@ export function viewBudget() {
   const rows = CATEGORIES.map(
     (c) =>
       '<div class="card budget-card"><h2>' + escapeHtml(c.label) + "</h2>" + barRow(c.label, spent[c.id] || 0, getState().budgets[c.id] || 0, c.color) +
-      '<label class="budget-edit">Batas baru (Rp) <input type="number" min="0" step="50000" value="' + (getState().budgets[c.id] || 0) + '" data-budget="' + c.id + '"></label></div>'
+      '<label class="budget-edit">Batas baru (Rp) <input type="text" inputmode="numeric" value="' + formatBudgetValue(getState().budgets[c.id] || 0) + '" data-budget="' + c.id + '"></label></div>'
   ).join("");
   return (
     '<section class="page-head"><h1>Anggaran</h1><p>Total anggaran bulan ini <strong>' + formatRupiah(totalBudget()) +
@@ -177,7 +236,7 @@ export function viewBudget() {
 export function bindBudget(root) {
   root.querySelectorAll("[data-budget]").forEach((input) =>
     input.addEventListener("change", () => {
-      setBudget(input.getAttribute("data-budget"), Number(input.value));
+      setBudget(input.getAttribute("data-budget"), parseBudgetValue(input.value));
       renderCurrent();
     })
   );

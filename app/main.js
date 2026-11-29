@@ -3,13 +3,13 @@
 // menandai tautan aktif, dan merender ulang saat state berubah.
 
 import {
-  viewDashboard, viewTransactions, bindTransactions,
+  viewDashboard, bindDashboard, viewTransactions, bindTransactions,
   viewBudget, bindBudget, viewSavings, bindSavings,
   viewBills, bindBills, viewReport, bindReport, setRenderer,
 } from "./views.js";
 
 const ROUTES = {
-  "/": { render: viewDashboard, bind: null, label: "Ringkasan" },
+  "/": { render: viewDashboard, bind: bindDashboard, label: "Ringkasan" },
   "/transaksi": { render: viewTransactions, bind: bindTransactions, label: "Transaksi" },
   "/anggaran": { render: viewBudget, bind: bindBudget, label: "Anggaran" },
   "/tabungan": { render: viewSavings, bind: bindSavings, label: "Tabungan" },
